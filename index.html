@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ai là Triệu phú KTC</title>
+<style>
+:root{--bg:#0a0f3c;--bg2:#1b1f6b;--gold:#ffc83d;--ok:#1fb86a;--bad:#e5484d;--card:#141a5e;--line:#4a55d6;--tx:#f4f6ff;--mut:#a9b0ee}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:"Segoe UI",system-ui,sans-serif;color:var(--tx);
+ background:radial-gradient(ellipse at 50% 0,#2b33a8 0,var(--bg) 60%) fixed}
+.wrap{max-width:1040px;margin:0 auto;padding:16px}
+h1{margin:8px 0;text-align:center;color:var(--gold);letter-spacing:1px;text-shadow:0 0 18px #ffc83d66}
+.sub{text-align:center;color:var(--mut);margin-bottom:18px}
+.btn{background:linear-gradient(#2a33c9,#1a2090);border:2px solid var(--line);color:var(--tx);border-radius:999px;
+ padding:12px 22px;font-size:16px;cursor:pointer;transition:.15s}
+.btn:hover:not(:disabled){border-color:var(--gold);transform:translateY(-1px)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+select.btn{appearance:auto;color-scheme:dark}
+select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
+.btn.gold{background:linear-gradient(#ffd964,#e3a300);color:#2a1d00;border-color:#ffe38f;font-weight:700}
+.menu{display:grid;gap:12px;max-width:420px;margin:30px auto}
+.stats{text-align:center;color:var(--mut);margin-top:10px;font-size:14px}
+#game{display:none;grid-template-columns:1fr 220px;gap:16px}
+@media(max-width:760px){#game{grid-template-columns:1fr}.ladder{order:-1;display:flex!important;flex-wrap:wrap;gap:4px}.ladder div{flex:1 0 30%}}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.life{display:flex;gap:8px}
+.life button{width:auto;min-width:64px;padding:8px 12px;font-size:14px}
+.timer{font-size:22px;font-weight:700;width:54px;height:54px;border-radius:50%;border:3px solid var(--gold);display:grid;place-items:center}
+.timer.low{border-color:var(--bad);color:var(--bad);animation:p .6s infinite alternate}
+@keyframes p{to{transform:scale(1.12)}}
+.q{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:18px;font-size:19px;line-height:1.5;min-height:110px}
+.tag{font-size:12px;color:var(--gold);margin-bottom:6px;text-transform:uppercase;letter-spacing:.5px}
+.ans{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media(max-width:620px){.ans{grid-template-columns:1fr}}
+.a{display:flex;gap:10px;text-align:left;border-radius:12px;padding:12px 14px;font-size:16px;line-height:1.4;min-height:62px;align-items:flex-start;
+ background:linear-gradient(#1a2090,#12186f);border:2px solid var(--line);color:var(--tx);cursor:pointer}
+.a b{color:var(--gold);flex:none}
+.a:hover:not(:disabled){border-color:var(--gold)}
+.a.sel{background:#b98300;border-color:#ffe38f}
+.a.ok{background:var(--ok);border-color:#9ff0c6}
+.a.bad{background:var(--bad);border-color:#ffb4b6}
+.a.gone{visibility:hidden}
+.ladder{background:var(--card);border:2px solid var(--line);border-radius:14px;padding:8px;display:flex;flex-direction:column-reverse;gap:3px;align-self:start}
+.ladder div{display:flex;justify-content:space-between;padding:4px 10px;border-radius:8px;font-size:14px;color:var(--mut)}
+.ladder .safe{color:var(--tx);font-weight:600}
+.ladder .cur{background:var(--gold);color:#2a1d00;font-weight:700}
+.ladder .done{color:var(--ok)}
+.learn{display:none;margin-top:12px;background:#0d2b24;border:2px solid var(--ok);border-radius:12px;padding:14px;line-height:1.5}
+.learn.wrong{background:#3a1218;border-color:var(--bad)}
+.learn h3{margin:0 0 6px;font-size:16px}
+.learn .ref{color:var(--gold);font-weight:600}
+.panel{display:none;margin-top:12px;background:var(--card);border:2px dashed var(--gold);border-radius:12px;padding:12px}
+.hist{display:flex;align-items:flex-end;gap:14px;height:90px}
+.hist div{flex:1;text-align:center;font-size:13px}
+.hist i{display:block;background:var(--gold);border-radius:6px 6px 0 0;margin-bottom:3px}
+.result{display:none;max-width:760px;margin:20px auto;background:var(--card);border:2px solid var(--gold);border-radius:16px;padding:20px}
+.result h2{margin-top:0;color:var(--gold);text-align:center}
+.big{font-size:38px;text-align:center;font-weight:800}
+.rv{border-left:4px solid var(--bad);background:#00000033;padding:10px 12px;margin:10px 0;border-radius:6px;font-size:15px;line-height:1.5}
+.rv .g{color:#6ee0a4}.rv .r{color:#ff9aa0}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:14px}
+
+#exam{display:none}
+.ex-top{position:sticky;top:0;z-index:5;background:#0a0f3cf2;padding:8px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.ex-clock{font-size:26px;font-weight:800;color:var(--gold);font-variant-numeric:tabular-nums}
+.ex-clock.low{color:var(--bad);animation:p .6s infinite alternate}
+.ex-body{display:grid;grid-template-columns:1fr 250px;gap:16px}
+@media(max-width:820px){.ex-body{grid-template-columns:1fr}}
+.pal{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;background:var(--card);border:2px solid var(--line);border-radius:14px;padding:10px;align-self:start}
+.pal button{padding:7px 0;border-radius:8px;border:2px solid var(--line);background:#12186f;color:var(--tx);cursor:pointer;font-size:13px}
+.pal button.done{background:#2a5bd7}
+.pal button.cur{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.a.picked{background:#b98300;border-color:#ffe38f}
+.sc{display:flex;justify-content:center;gap:24px;flex-wrap:wrap;margin:10px 0}
+.sc div{text-align:center;color:var(--mut);font-size:14px}.sc b{display:block;font-size:28px;color:var(--tx)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🏆 AI LÀ TRIỆU PHÚ – KTC</h1>
+  <div class="sub">Vừa chơi vừa học · Trắc nghiệm ôn thi giáo viên</div>
+
+  <div id="menu" class="menu">
+    <select id="topic" class="btn" style="text-align:center"></select>
+    <button class="btn gold" id="mCompete">🎬 Thi đấu – leo thang điểm</button>
+    <button class="btn" id="mStudy">📖 Ôn tập – 20 câu, không giới hạn thời gian</button>
+    <select id="exTime" class="btn" style="text-align:center" title="Thời gian làm bài thi thử">
+      <option value="20">⏱ Thi thử: 20 phút</option><option value="30">⏱ Thi thử: 30 phút</option><option value="60">⏱ Thi thử: 60 phút</option>
+      <option value="90">⏱ Thi thử: 90 phút</option><option value="120" selected>⏱ Thi thử: 2 tiếng (120 phút)</option>
+    </select>
+    <button class="btn gold" id="mExam">📝 Thi thử – 60 câu, chấm điểm khi nộp</button>
+    <button class="btn" id="mResume" style="display:none">⏱ Tiếp tục bài thi đang làm dở</button>
+    <button class="btn" id="mAll">📚 Ôn tập tất cả – toàn bộ câu của chủ đề</button>
+    <button class="btn" id="mWrong">🔁 Ôn lại các câu từng sai (<span id="wrongN">0</span>)</button>
+    <div class="stats" id="stats"></div>
+  </div>
+
+  <div id="game">
+    <div>
+      <div class="bar">
+        <div class="life">
+          <button class="btn" id="l5050" title="Loại 2 đáp án sai">50:50</button>
+          <button class="btn" id="lAud" title="Hỏi ý kiến khán giả">👥 Khán giả</button>
+          <button class="btn" id="lPhone" title="Gọi điện cho người thân">📞 Gọi</button>
+        </div>
+        <div id="modeLbl" class="sub" style="margin:0"></div>
+        <div class="timer" id="timer">30</div>
+      </div>
+      <div class="q"><div class="tag" id="tag"></div><div id="qtext"></div></div>
+      <div class="ans" id="ans"></div>
+      <div class="panel" id="panel"></div>
+      <div class="learn" id="learn"></div>
+      <div class="row"><button class="btn gold" id="next" style="display:none">Câu tiếp theo ➜</button>
+        <button class="btn" id="stop" style="display:none">✋ Dừng cuộc chơi</button></div>
+    </div>
+    <div class="ladder" id="ladder"></div>
+  </div>
+
+  <div id="exam">
+    <div class="ex-top">
+      <div><b>📝 Thi thử</b> · <span id="exMin"></span> · <span id="exProg"></span></div>
+      <div class="ex-clock" id="exClock">02:00:00</div>
+      <button class="btn gold" id="exSubmit">Nộp bài</button>
+    </div>
+    <div class="ex-body">
+      <div>
+        <div class="q"><div class="tag" id="exTag"></div><div id="exQ"></div></div>
+        <div class="ans" id="exAns"></div>
+        <div class="row"><button class="btn" id="exPrev">⬅ Câu trước</button><button class="btn" id="exNext">Câu sau ➜</button></div>
+      </div>
+      <div class="pal" id="exPal"></div>
+    </div>
+  </div>
+
+  <div class="result" id="result"></div>
+</div>
+
+<script src="questions.js"></script>
+<script>
+const LADDER=[200,400,600,1000,2000,3000,6000,10000,14000,22000,30000,40000,60000,85000,150000];
+const SAFE=[4,9,14]; // mốc an toàn (chỉ số)
+const TIME=30;
+const $=id=>document.getElementById(id);
+const LS={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
+let wrongSet=new Set(LS.get('ktc_wrong',[]));   // lưu theo src
+let best=LS.get('ktc_best',0);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const L="ABCD";
+const fmt=n=>n.toLocaleString('vi-VN');
+
+let S; // state
+function refreshMenu(){
+  $('wrongN').textContent=[...wrongSet].filter(s=>QUESTIONS.some(q=>q.src===s)).length;
+  $('stats').innerHTML=`Ngân hàng: <b>${QUESTIONS.length}</b> câu · Điểm cao nhất: <b>${fmt(best)}</b>`;
+  $('mWrong').disabled=+$('wrongN').textContent===0;
+}
+function prep(q){ // trộn đáp án trừ khi có phương án "tất cả"
+  const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));
+  const idx=lock?[0,1,2,3]:shuffle([0,1,2,3]);
+  return {...q,a:idx.map(i=>q.a[i]),c:idx.indexOf(q.c)};
+}
+function start(mode){
+  const tp=$('topic').value;
+  let pool=QUESTIONS.filter(q=>(tp==='*'||q.topic===tp)&&(mode!=='wrong'||wrongSet.has(q.src)));
+  pool=shuffle(pool).map(prep);
+  if(mode==='compete')pool=pool.slice(0,LADDER.length);
+  if(mode==='study')pool=pool.slice(0,20);
+  if(!pool.length)return;
+  S={mode,qs:pool,i:0,used:{f:0,a:0,p:0},wrong:[],right:0,locked:false,t:null,left:TIME};
+  $('menu').style.display='none';$('result').style.display='none';$('game').style.display='grid';
+  const comp=mode==='compete';
+  $('ladder').style.display=comp?'flex':'none';
+  $('timer').style.display=comp?'grid':'none';
+  document.querySelector('.life').style.display=comp?'flex':'none';
+  $('stop').style.display=(comp||mode==='all')?'inline-block':'none';
+  $('modeLbl').textContent=comp?'Thi đấu':mode==='wrong'?'Ôn lại câu sai':mode==='all'?'Ôn tập tất cả':'Ôn tập';
+  ['l5050','lAud','lPhone'].forEach(id=>$(id).disabled=false);
+  render();
+}
+function drawLadder(){
+  $('ladder').innerHTML=S.qs.map((_,i)=>`<div class="${SAFE.includes(i)?'safe ':''}${i===S.i?'cur ':''}${i<S.i?'done':''}"><span>${i+1}</span><span>${fmt(LADDER[i])}</span></div>`).join('');
+}
+function render(){
+  const q=S.qs[S.i];S.locked=false;
+  $('tag').textContent=`Câu ${S.i+1}/${S.qs.length} · ${q.topic}`;
+  $('qtext').textContent=q.q;
+  $('ans').innerHTML=q.a.map((t,i)=>`<button class="a" data-i="${i}"><b>${L[i]}.</b><span>${t}</span></button>`).join('');
+  document.querySelectorAll('.a').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
+  $('learn').style.display='none';$('panel').style.display='none';$('next').style.display='none';
+  if(S.mode==='compete'){drawLadder();startTimer()}
+}
+function startTimer(){
+  clearInterval(S.t);S.left=TIME;tick();
+  S.t=setInterval(()=>{S.left--;tick();if(S.left<=0){clearInterval(S.t);answer(-1)}},1000);
+}
+function tick(){$('timer').textContent=S.left;$('timer').classList.toggle('low',S.left<=8)}
+function pick(i){
+  if(S.locked)return;S.locked=true;clearInterval(S.t);
+  document.querySelectorAll('.a')[i].classList.add('sel');
+  setTimeout(()=>answer(i),S.mode==='compete'?900:150); // hồi hộp
+}
+function answer(i){
+  S.locked=true;clearInterval(S.t);
+  const q=S.qs[S.i],btns=document.querySelectorAll('.a'),ok=i===q.c;
+  btns.forEach(b=>b.classList.remove('sel'));
+  btns[q.c].classList.add('ok');if(!ok&&i>=0)btns[i].classList.add('bad');
+  if(ok){S.right++;wrongSet.delete(q.src)}else{S.wrong.push({q,pick:i});wrongSet.add(q.src)}
+  LS.set('ktc_wrong',[...wrongSet]);
+  const lr=$('learn');lr.className='learn'+(ok?'':' wrong');lr.style.display='block';
+  lr.innerHTML=`<h3>${ok?'✅ Chính xác!':i<0?'⏰ Hết giờ!':'❌ Chưa đúng!'}</h3>
+   Đáp án đúng: <b>${L[q.c]}. ${q.a[q.c]}</b><br>📚 Ghi nhớ – căn cứ: <span class="ref">${q.ref}</span><br>
+   <small style="color:var(--mut)">Mã câu: ${q.src}</small>`;
+  const last=S.i===S.qs.length-1;
+  if(S.mode==='compete'&&!ok){$('next').textContent='Xem kết quả ➜';$('next').style.display='inline-block';$('next').onclick=finish;$('stop').style.display='none';return}
+  $('next').textContent=last?'Xem kết quả ➜':'Câu tiếp theo ➜';
+  $('next').style.display='inline-block';
+  $('next').onclick=()=>{if(last)finish();else{S.i++;render()}};
+}
+function score(){ // điểm hiện có theo mốc an toàn
+  if(S.mode!=='compete')return 0;
+  const reached=S.right; // số câu đã đúng liên tiếp
+  let s=0;SAFE.forEach(m=>{if(reached>m)s=LADDER[m]});
+  return s;
+}
+function finish(stopped){
+  clearInterval(S.t);
+  const comp=S.mode==='compete';
+  const lost=comp&&S.wrong.length>0&&!stopped;
+  const won=comp?(lost?score():(S.right>0?LADDER[S.right-1]:0)):0;
+  if(comp&&won>best){best=won;LS.set('ktc_best',best)}
+  $('game').style.display='none';const r=$('result');r.style.display='block';
+  const pct=Math.round(S.right/S.qs.length*100);
+  r.innerHTML=`<h2>${comp?(lost?'Rất tiếc!':stopped?'Bạn đã dừng cuộc chơi':'🎉 Chúc mừng, bạn đã chinh phục!'):'Hoàn thành ôn tập'}</h2>
+   <div class="big">${comp?fmt(won)+' điểm':S.right+'/'+(S.i+(S.locked?1:0))+' đúng'}</div>
+   <p style="text-align:center;color:var(--mut)">Đúng ${S.right}/${S.i+(S.locked?1:0)} câu đã trả lời (${pct}%)</p>
+   ${S.wrong.length?`<h3>📝 Xem lại để ghi nhớ (${S.wrong.length} câu sai)</h3>`+S.wrong.map(w=>`<div class="rv"><b>${w.q.q}</b><br>
+     <span class="r">Bạn chọn: ${w.pick>=0?L[w.pick]+'. '+w.q.a[w.pick]:'(hết giờ)'}</span><br>
+     <span class="g">Đúng: ${L[w.q.c]}. ${w.q.a[w.q.c]}</span><br><small>📚 ${w.q.ref} · ${w.q.src}</small></div>`).join(''):'<p style="text-align:center">Không sai câu nào – xuất sắc! 👏</p>'}
+   <div class="row"><button class="btn gold" onclick="start(S.mode)">Chơi lại</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
+  refreshMenu();
+}
+function toMenu(){$('exam').style.display='none';$('result').style.display='none';$('game').style.display='none';$('menu').style.display='grid';refreshMenu()}
+
+// Trợ giúp
+function lifeUse(id,n){$(id).disabled=true;S.used[n]=1}
+$('l5050').onclick=()=>{if(S.locked)return;lifeUse('l5050','f');const q=S.qs[S.i];
+  shuffle([0,1,2,3].filter(i=>i!==q.c)).slice(0,2).forEach(i=>document.querySelectorAll('.a')[i].classList.add('gone'));
+  document.querySelectorAll('.a.gone').forEach(b=>b.disabled=true)};
+function alive(){return [...document.querySelectorAll('.a')].map((b,i)=>b.classList.contains('gone')?-1:i).filter(i=>i>=0)}
+$('lAud').onclick=()=>{if(S.locked)return;lifeUse('lAud','a');const q=S.qs[S.i],al=alive();
+  const acc=Math.max(.35,.85-S.i*.04);let w=al.map(i=>i===q.c?acc+Math.random()*.1:Math.random()*(1-acc));
+  const sum=w.reduce((a,b)=>a+b,0);const p=w.map(x=>Math.round(x/sum*100));
+  $('panel').style.display='block';
+  $('panel').innerHTML='<b>👥 Ý kiến khán giả</b><div class="hist">'+al.map((i,k)=>`<div><i style="height:${p[k]*.8}px"></i>${L[i]} ${p[k]}%</div>`).join('')+'</div>'};
+$('lPhone').onclick=()=>{if(S.locked)return;lifeUse('lPhone','p');const q=S.qs[S.i],al=alive();
+  const sure=Math.random()<Math.max(.4,.9-S.i*.04);const g=sure?q.c:al.filter(i=>i!==q.c)[0];
+  $('panel').style.display='block';
+  $('panel').innerHTML=`<b>📞 Người thân:</b> “${sure?'Mình khá chắc là':'Hmm… mình đoán là'} <b>${L[g]}</b>${sure?'.':', nhưng không chắc lắm đâu nhé!'}”`};
+$('stop').onclick=()=>{if(S.mode==='compete'){if(S.locked)return;S.locked=true}clearInterval(S.t);if(S.mode==='compete'&&S.i>0)S.right=S.i;finish(true)};
+
+
+/* ===== THI THỬ 60 CÂU / 120 PHÚT ===== */
+const EX_N=60;
+let X=null; // {qs,ans,i,end,t,topic}
+const pad=n=>String(n).padStart(2,'0');
+function exSave(){if(!X)return;LS.set('ktc_exam',{srcs:X.qs.map(q=>q.src),perm:X.qs.map(q=>q.perm),ans:X.ans,i:X.i,end:X.end,min:X.min,topic:X.topic})}
+function exStart(resume){
+  let saved=resume?LS.get('ktc_exam',null):null;
+  if(saved){
+    const by=Object.fromEntries(QUESTIONS.map(q=>[q.src,q]));
+    const qs=saved.srcs.map((s,k)=>{const q=by[s];if(!q)return null;return {...q,a:saved.perm[k].map(i=>q.a[i]),c:saved.perm[k].indexOf(q.c),perm:saved.perm[k]}});
+    if(qs.some(q=>!q)){saved=null}else X={qs,ans:saved.ans,i:saved.i,end:saved.end,min:saved.min||120,topic:saved.topic};
+  }
+  if(!saved){
+    const tp=$('topic').value;
+    let pool=QUESTIONS.filter(q=>tp==='*'||q.topic===tp);
+    if(pool.length<EX_N){alert('Chủ đề này chỉ có '+pool.length+' câu, chưa đủ '+EX_N+' câu để thi thử. Hãy chọn "Tất cả chủ đề".');return}
+    pool=shuffle(pool).slice(0,EX_N).map(q=>{
+      const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));
+      const perm=lock?[0,1,2,3]:shuffle([0,1,2,3]);
+      return {...q,a:perm.map(i=>q.a[i]),c:perm.indexOf(q.c),perm}
+    });
+    const mins=+$('exTime').value||120;
+    X={qs:pool,ans:Array(EX_N).fill(-1),i:0,end:Date.now()+mins*60000,min:mins,topic:tp};
+  }
+  X.t=setInterval(exTick,1000);
+  $('menu').style.display='none';$('result').style.display='none';$('game').style.display='none';$('exam').style.display='block';
+  exSave();exTick();exRender();
+}
+function exTick(){
+  const left=Math.max(0,Math.round((X.end-Date.now())/1000));
+  $('exClock').textContent=pad(left/3600|0)+':'+pad(left%3600/60|0)+':'+pad(left%60);
+  $('exClock').classList.toggle('low',left<=600);
+  if(left<=0){clearInterval(X.t);exFinish(true)}
+}
+function exRender(){
+  const q=X.qs[X.i];
+  $('exTag').textContent=`Câu ${X.i+1}/${EX_N} · ${q.topic}`;
+  $('exQ').textContent=q.q;
+  $('exAns').innerHTML=q.a.map((t,i)=>`<button class="a${X.ans[X.i]===i?' picked':''}" data-i="${i}"><b>${L[i]}.</b><span>${t}</span></button>`).join('');
+  document.querySelectorAll('#exAns .a').forEach(b=>b.onclick=()=>{X.ans[X.i]=X.ans[X.i]===+b.dataset.i?-1:+b.dataset.i;exSave();exRender()});
+  $('exPal').innerHTML=X.qs.map((_,k)=>`<button data-k="${k}" class="${X.ans[k]>=0?'done ':''}${k===X.i?'cur':''}">${k+1}</button>`).join('');
+  document.querySelectorAll('#exPal button').forEach(b=>b.onclick=()=>{X.i=+b.dataset.k;exSave();exRender()});
+  $('exMin').textContent=X.min+' phút';$('exProg').textContent='Đã làm '+X.ans.filter(a=>a>=0).length+'/'+EX_N;
+  $('exPrev').disabled=X.i===0;$('exNext').disabled=X.i===EX_N-1;
+}
+$('exPrev').onclick=()=>{if(X.i>0){X.i--;exSave();exRender();scrollTo(0,0)}};
+$('exNext').onclick=()=>{if(X.i<EX_N-1){X.i++;exSave();exRender();scrollTo(0,0)}};
+$('exSubmit').onclick=()=>{
+  const un=X.ans.filter(a=>a<0).length;
+  if(confirm(un?`Bạn còn ${un} câu chưa làm. Vẫn nộp bài?`:'Nộp bài và xem điểm?')){clearInterval(X.t);exFinish(false)}
+};
+function exFinish(timeout){
+  clearInterval(X.t);
+  let ok=0,blank=0;const bad=[];
+  X.qs.forEach((q,k)=>{const a=X.ans[k];if(a<0)blank++;if(a===q.c){ok++;wrongSet.delete(q.src)}else{bad.push({q,pick:a,n:k+1});wrongSet.add(q.src)}});
+  LS.set('ktc_wrong',[...wrongSet]);
+  const used=Math.min(X.min*60,Math.round((X.min*60000-(X.end-Date.now()))/1000));
+  const score=(ok/EX_N*10).toFixed(2);
+  const hist=LS.get('ktc_exam_hist',[]);hist.unshift({d:Date.now(),score:+score,ok});LS.set('ktc_exam_hist',hist.slice(0,20));
+  LS.set('ktc_exam',null);
+  const byT={};X.qs.forEach((q,k)=>{const t=byT[q.topic]=byT[q.topic]||{n:0,ok:0};t.n++;if(X.ans[k]===q.c)t.ok++});
+  const r=$('result');$('exam').style.display='none';r.style.display='block';
+  r.innerHTML=`<h2>${timeout?'⏰ Hết giờ – bài đã được nộp tự động':'📝 Kết quả thi thử'}</h2>
+   <div class="big">${score} / 10 điểm</div>
+   <div class="sc"><div><b style="color:var(--ok)">${ok}</b>đúng</div><div><b style="color:var(--bad)">${EX_N-ok-blank}</b>sai</div><div><b>${blank}</b>bỏ trống</div><div><b>${pad(used/3600|0)}:${pad(used%3600/60|0)}:${pad(used%60)}</b>thời gian làm</div></div>
+   <h3>Theo chủ đề</h3>`+Object.entries(byT).map(([t,v])=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid #fff2;padding:4px 0"><span>${t}</span><b>${v.ok}/${v.n}</b></div>`).join('')+
+   (bad.length?`<h3>📝 Xem lại ${bad.length} câu chưa đúng</h3>`+bad.map(w=>`<div class="rv"><b>Câu ${w.n}. ${w.q.q}</b><br>
+     <span class="r">Bạn chọn: ${w.pick>=0?L[w.pick]+'. '+w.q.a[w.pick]:'(bỏ trống)'}</span><br>
+     <span class="g">Đúng: ${L[w.q.c]}. ${w.q.a[w.q.c]}</span><br><small>📚 ${w.q.ref} · ${w.q.src}</small></div>`).join(''):'<p style="text-align:center">Đúng toàn bộ – xuất sắc! 👏</p>')+
+   `<div class="row"><button class="btn gold" onclick="exStart(false)">Làm đề mới</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
+  X=null;scrollTo(0,0);
+}
+$('mExam').onclick=()=>{if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false)};
+$('mResume').onclick=()=>exStart(true);
+function exCheckResume(){const s=LS.get('ktc_exam',null);$('mResume').style.display=(s&&s.end>Date.now())?'block':'none';if(s&&s.end<=Date.now()){/* hết hạn khi đóng trang: chấm luôn */ }}
+const _rm=refreshMenu;refreshMenu=function(){_rm();exCheckResume()};
+
+$('mCompete').onclick=()=>start('compete');
+$('mStudy').onclick=()=>start('study');
+$('mAll').onclick=()=>start('all');
+$('mWrong').onclick=()=>start('wrong');
+const TOPICS=[...new Set(QUESTIONS.map(q=>q.topic))];
+$('topic').innerHTML='<option value="*">📚 Tất cả chủ đề ('+QUESTIONS.length+' câu)</option>'+TOPICS.map(t=>`<option value="${t}">${t} (${QUESTIONS.filter(q=>q.topic===t).length})</option>`).join('');
+refreshMenu();
+</script>
+</body>
+</html>
