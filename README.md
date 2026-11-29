@@ -12,9 +12,9 @@ Có thể đưa lên GitHub Pages: Settings → Pages → chọn branch `main`, 
 
 - **Thi đấu**: 15 câu leo thang điểm, 30 giây/câu, 3 quyền trợ giúp (50:50, hỏi khán giả, gọi người thân).
 - **Ôn tập**: 20 câu ngẫu nhiên, không giới hạn thời gian.
-- **Ôn tập tất cả**: toàn bộ câu của chủ đề đã chọn.
+- **Ôn tập tất cả**: toàn bộ câu của chủ đề đã chọn, giữ đúng thứ tự trong tài liệu. Tiến độ tự lưu theo từng chủ đề, lần sau làm tiếp; có nút làm lại từ câu 1.
 - **Ôn lại câu sai**: các câu từng làm sai được lưu trong trình duyệt.
-- **Thi thử**: 60 câu, chọn 20/30/60/90/120 phút, chấm điểm thang 10 khi nộp bài, có thể tiếp tục bài làm dở.
+- **Thi thử**: đề 60 câu hoặc 30 câu, chọn 20/30/60/90/120 phút, chấm điểm thang 10 khi nộp bài, có thể tiếp tục bài làm dở.
 
 ## Dữ liệu
 

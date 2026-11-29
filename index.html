@@ -90,8 +90,10 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
       <option value="90">⏱ Thi thử: 90 phút</option><option value="120" selected>⏱ Thi thử: 2 tiếng (120 phút)</option>
     </select>
     <button class="btn gold" id="mExam">📝 Thi thử – 60 câu, chấm điểm khi nộp</button>
+    <button class="btn gold" id="mExam30">📝 Thi thử – 30 câu, chấm điểm khi nộp</button>
     <button class="btn" id="mResume" style="display:none">⏱ Tiếp tục bài thi đang làm dở</button>
     <button class="btn" id="mAll">📚 Ôn tập tất cả – toàn bộ câu của chủ đề</button>
+    <button class="btn" id="mAllReset" style="display:none">↺ Ôn tập tất cả – làm lại từ câu 1</button>
     <button class="btn" id="mWrong">🔁 Ôn lại các câu từng sai (<span id="wrongN">0</span>)</button>
     <div class="stats" id="stats"></div>
   </div>
@@ -154,20 +156,31 @@ function refreshMenu(){
   $('wrongN').textContent=[...wrongSet].filter(s=>QUESTIONS.some(q=>q.src===s)).length;
   $('stats').innerHTML=`Ngân hàng: <b>${QUESTIONS.length}</b> câu · Điểm cao nhất: <b>${fmt(best)}</b>`;
   $('mWrong').disabled=+$('wrongN').textContent===0;
+  const g=allGet($('topic').value);
+  $('mAll').textContent=g?`📚 Ôn tập tất cả – làm tiếp từ câu ${g.i+1}/${g.n}`:'📚 Ôn tập tất cả – theo thứ tự tài liệu, tự lưu tiến độ';
+  $('mAllReset').style.display=g?'block':'none';
 }
 function prep(q){ // trộn đáp án trừ khi có phương án "tất cả"
   const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));
   const idx=lock?[0,1,2,3]:shuffle([0,1,2,3]);
   return {...q,a:idx.map(i=>q.a[i]),c:idx.indexOf(q.c)};
 }
-function start(mode){
+/* Ôn tập tất cả: giữ nguyên thứ tự câu như tài liệu, lưu tiến độ theo chủ đề */
+const allGet=tp=>LS.get('ktc_all',{})[tp]||null;
+function allSet(tp,v){const o=LS.get('ktc_all',{});if(v)o[tp]=v;else delete o[tp];LS.set('ktc_all',o)}
+function start(mode,fresh){
   const tp=$('topic').value;
   let pool=QUESTIONS.filter(q=>(tp==='*'||q.topic===tp)&&(mode!=='wrong'||wrongSet.has(q.src)));
-  pool=shuffle(pool).map(prep);
+  pool=(mode==='all'?pool:shuffle(pool)).map(prep);
   if(mode==='compete')pool=pool.slice(0,LADDER.length);
   if(mode==='study')pool=pool.slice(0,20);
   if(!pool.length)return;
-  S={mode,qs:pool,i:0,used:{f:0,a:0,p:0},wrong:[],right:0,locked:false,t:null,left:TIME};
+  let i0=0;
+  if(mode==='all'){
+    if(fresh)allSet(tp,null);
+    const g=allGet(tp);if(g&&g.i>0&&g.i<pool.length)i0=g.i;
+  }
+  S={mode,tp,qs:pool,i:i0,i0,used:{f:0,a:0,p:0},wrong:[],right:0,locked:false,t:null,left:TIME};
   $('menu').style.display='none';$('result').style.display='none';$('game').style.display='grid';
   const comp=mode==='compete';
   $('ladder').style.display=comp?'flex':'none';
@@ -212,6 +225,8 @@ function answer(i){
    Đáp án đúng: <b>${L[q.c]}. ${q.a[q.c]}</b><br>📚 Ghi nhớ – căn cứ: <span class="ref">${q.ref}</span><br>
    <small style="color:var(--mut)">Mã câu: ${q.src}</small>`;
   const last=S.i===S.qs.length-1;
+  if(S.mode==='all'){const g=allGet(S.tp)||{right:0,done:0};
+    allSet(S.tp,last?null:{i:S.i+1,n:S.qs.length,right:(g.right||0)+(ok?1:0),done:(g.done||0)+1,d:Date.now()})}
   if(S.mode==='compete'&&!ok){$('next').textContent='Xem kết quả ➜';$('next').style.display='inline-block';$('next').onclick=finish;$('stop').style.display='none';return}
   $('next').textContent=last?'Xem kết quả ➜':'Câu tiếp theo ➜';
   $('next').style.display='inline-block';
@@ -230,14 +245,17 @@ function finish(stopped){
   const won=comp?(lost?score():(S.right>0?LADDER[S.right-1]:0)):0;
   if(comp&&won>best){best=won;LS.set('ktc_best',best)}
   $('game').style.display='none';const r=$('result');r.style.display='block';
-  const pct=Math.round(S.right/S.qs.length*100);
-  r.innerHTML=`<h2>${comp?(lost?'Rất tiếc!':stopped?'Bạn đã dừng cuộc chơi':'🎉 Chúc mừng, bạn đã chinh phục!'):'Hoàn thành ôn tập'}</h2>
-   <div class="big">${comp?fmt(won)+' điểm':S.right+'/'+(S.i+(S.locked?1:0))+' đúng'}</div>
-   <p style="text-align:center;color:var(--mut)">Đúng ${S.right}/${S.i+(S.locked?1:0)} câu đã trả lời (${pct}%)</p>
+  const nAns=S.i-S.i0+(S.locked?1:0);
+  const pct=nAns?Math.round(S.right/nAns*100):0;
+  const g=S.mode==='all'?allGet(S.tp):null;
+  r.innerHTML=`<h2>${comp?(lost?'Rất tiếc!':stopped?'Bạn đã dừng cuộc chơi':'🎉 Chúc mừng, bạn đã chinh phục!'):g?'Đã lưu tiến độ ôn tập':'Hoàn thành ôn tập'}</h2>
+   <div class="big">${comp?fmt(won)+' điểm':S.right+'/'+nAns+' đúng'}</div>
+   <p style="text-align:center;color:var(--mut)">Đúng ${S.right}/${nAns} câu đã trả lời trong lượt này (${pct}%)</p>
+   ${g?`<p style="text-align:center">📌 Lần sau bấm <b>Ôn tập tất cả</b> sẽ làm tiếp từ <b>câu ${g.i+1}/${g.n}</b> (đã làm ${g.done} câu, đúng ${g.right}).</p>`:''}
    ${S.wrong.length?`<h3>📝 Xem lại để ghi nhớ (${S.wrong.length} câu sai)</h3>`+S.wrong.map(w=>`<div class="rv"><b>${w.q.q}</b><br>
      <span class="r">Bạn chọn: ${w.pick>=0?L[w.pick]+'. '+w.q.a[w.pick]:'(hết giờ)'}</span><br>
      <span class="g">Đúng: ${L[w.q.c]}. ${w.q.a[w.q.c]}</span><br><small>📚 ${w.q.ref} · ${w.q.src}</small></div>`).join(''):'<p style="text-align:center">Không sai câu nào – xuất sắc! 👏</p>'}
-   <div class="row"><button class="btn gold" onclick="start(S.mode)">Chơi lại</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
+   <div class="row"><button class="btn gold" onclick="start(S.mode)">${g?'Làm tiếp':'Chơi lại'}</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
   refreshMenu();
 }
 function toMenu(){$('exam').style.display='none';$('result').style.display='none';$('game').style.display='none';$('menu').style.display='grid';refreshMenu()}
@@ -261,28 +279,29 @@ $('stop').onclick=()=>{if(S.mode==='compete'){if(S.locked)return;S.locked=true}c
 
 
 /* ===== THI THỬ 60 CÂU / 120 PHÚT ===== */
-const EX_N=60;
+const EX_N=60; // mặc định
 let X=null; // {qs,ans,i,end,t,topic}
 const pad=n=>String(n).padStart(2,'0');
-function exSave(){if(!X)return;LS.set('ktc_exam',{srcs:X.qs.map(q=>q.src),perm:X.qs.map(q=>q.perm),ans:X.ans,i:X.i,end:X.end,min:X.min,topic:X.topic})}
-function exStart(resume){
+function exSave(){if(!X)return;LS.set('ktc_exam',{srcs:X.qs.map(q=>q.src),perm:X.qs.map(q=>q.perm),ans:X.ans,i:X.i,end:X.end,min:X.min,topic:X.topic,n:X.n})}
+function exStart(resume,N){
+  N=N||EX_N;
   let saved=resume?LS.get('ktc_exam',null):null;
   if(saved){
     const by=Object.fromEntries(QUESTIONS.map(q=>[q.src,q]));
     const qs=saved.srcs.map((s,k)=>{const q=by[s];if(!q)return null;return {...q,a:saved.perm[k].map(i=>q.a[i]),c:saved.perm[k].indexOf(q.c),perm:saved.perm[k]}});
-    if(qs.some(q=>!q)){saved=null}else X={qs,ans:saved.ans,i:saved.i,end:saved.end,min:saved.min||120,topic:saved.topic};
+    if(qs.some(q=>!q)){saved=null}else X={qs,ans:saved.ans,i:saved.i,end:saved.end,min:saved.min||120,topic:saved.topic,n:saved.srcs.length};
   }
   if(!saved){
     const tp=$('topic').value;
     let pool=QUESTIONS.filter(q=>tp==='*'||q.topic===tp);
-    if(pool.length<EX_N){alert('Chủ đề này chỉ có '+pool.length+' câu, chưa đủ '+EX_N+' câu để thi thử. Hãy chọn "Tất cả chủ đề".');return}
-    pool=shuffle(pool).slice(0,EX_N).map(q=>{
+    if(pool.length<N){alert('Chủ đề này chỉ có '+pool.length+' câu, chưa đủ '+N+' câu để thi thử. Hãy chọn "Tất cả chủ đề".');return}
+    pool=shuffle(pool).slice(0,N).map(q=>{
       const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));
       const perm=lock?[0,1,2,3]:shuffle([0,1,2,3]);
       return {...q,a:perm.map(i=>q.a[i]),c:perm.indexOf(q.c),perm}
     });
     const mins=+$('exTime').value||120;
-    X={qs:pool,ans:Array(EX_N).fill(-1),i:0,end:Date.now()+mins*60000,min:mins,topic:tp};
+    X={qs:pool,ans:Array(N).fill(-1),i:0,end:Date.now()+mins*60000,min:mins,topic:tp,n:N};
   }
   X.t=setInterval(exTick,1000);
   $('menu').style.display='none';$('result').style.display='none';$('game').style.display='none';$('exam').style.display='block';
@@ -296,17 +315,17 @@ function exTick(){
 }
 function exRender(){
   const q=X.qs[X.i];
-  $('exTag').textContent=`Câu ${X.i+1}/${EX_N} · ${q.topic}`;
+  $('exTag').textContent=`Câu ${X.i+1}/${X.n} · ${q.topic}`;
   $('exQ').textContent=q.q;
   $('exAns').innerHTML=q.a.map((t,i)=>`<button class="a${X.ans[X.i]===i?' picked':''}" data-i="${i}"><b>${L[i]}.</b><span>${t}</span></button>`).join('');
   document.querySelectorAll('#exAns .a').forEach(b=>b.onclick=()=>{X.ans[X.i]=X.ans[X.i]===+b.dataset.i?-1:+b.dataset.i;exSave();exRender()});
   $('exPal').innerHTML=X.qs.map((_,k)=>`<button data-k="${k}" class="${X.ans[k]>=0?'done ':''}${k===X.i?'cur':''}">${k+1}</button>`).join('');
   document.querySelectorAll('#exPal button').forEach(b=>b.onclick=()=>{X.i=+b.dataset.k;exSave();exRender()});
-  $('exMin').textContent=X.min+' phút';$('exProg').textContent='Đã làm '+X.ans.filter(a=>a>=0).length+'/'+EX_N;
-  $('exPrev').disabled=X.i===0;$('exNext').disabled=X.i===EX_N-1;
+  $('exMin').textContent=X.n+' câu · '+X.min+' phút';$('exProg').textContent='Đã làm '+X.ans.filter(a=>a>=0).length+'/'+X.n;
+  $('exPrev').disabled=X.i===0;$('exNext').disabled=X.i===X.n-1;
 }
 $('exPrev').onclick=()=>{if(X.i>0){X.i--;exSave();exRender();scrollTo(0,0)}};
-$('exNext').onclick=()=>{if(X.i<EX_N-1){X.i++;exSave();exRender();scrollTo(0,0)}};
+$('exNext').onclick=()=>{if(X.i<X.n-1){X.i++;exSave();exRender();scrollTo(0,0)}};
 $('exSubmit').onclick=()=>{
   const un=X.ans.filter(a=>a<0).length;
   if(confirm(un?`Bạn còn ${un} câu chưa làm. Vẫn nộp bài?`:'Nộp bài và xem điểm?')){clearInterval(X.t);exFinish(false)}
@@ -317,22 +336,24 @@ function exFinish(timeout){
   X.qs.forEach((q,k)=>{const a=X.ans[k];if(a<0)blank++;if(a===q.c){ok++;wrongSet.delete(q.src)}else{bad.push({q,pick:a,n:k+1});wrongSet.add(q.src)}});
   LS.set('ktc_wrong',[...wrongSet]);
   const used=Math.min(X.min*60,Math.round((X.min*60000-(X.end-Date.now()))/1000));
-  const score=(ok/EX_N*10).toFixed(2);
-  const hist=LS.get('ktc_exam_hist',[]);hist.unshift({d:Date.now(),score:+score,ok});LS.set('ktc_exam_hist',hist.slice(0,20));
+  const score=(ok/X.n*10).toFixed(2);
+  const hist=LS.get('ktc_exam_hist',[]);hist.unshift({d:Date.now(),score:+score,ok,n:X.n});LS.set('ktc_exam_hist',hist.slice(0,20));
   LS.set('ktc_exam',null);
   const byT={};X.qs.forEach((q,k)=>{const t=byT[q.topic]=byT[q.topic]||{n:0,ok:0};t.n++;if(X.ans[k]===q.c)t.ok++});
   const r=$('result');$('exam').style.display='none';r.style.display='block';
   r.innerHTML=`<h2>${timeout?'⏰ Hết giờ – bài đã được nộp tự động':'📝 Kết quả thi thử'}</h2>
    <div class="big">${score} / 10 điểm</div>
-   <div class="sc"><div><b style="color:var(--ok)">${ok}</b>đúng</div><div><b style="color:var(--bad)">${EX_N-ok-blank}</b>sai</div><div><b>${blank}</b>bỏ trống</div><div><b>${pad(used/3600|0)}:${pad(used%3600/60|0)}:${pad(used%60)}</b>thời gian làm</div></div>
+   <div class="sc"><div><b style="color:var(--ok)">${ok}</b>đúng</div><div><b style="color:var(--bad)">${X.n-ok-blank}</b>sai</div><div><b>${blank}</b>bỏ trống</div><div><b>${pad(used/3600|0)}:${pad(used%3600/60|0)}:${pad(used%60)}</b>thời gian làm</div></div>
    <h3>Theo chủ đề</h3>`+Object.entries(byT).map(([t,v])=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid #fff2;padding:4px 0"><span>${t}</span><b>${v.ok}/${v.n}</b></div>`).join('')+
    (bad.length?`<h3>📝 Xem lại ${bad.length} câu chưa đúng</h3>`+bad.map(w=>`<div class="rv"><b>Câu ${w.n}. ${w.q.q}</b><br>
      <span class="r">Bạn chọn: ${w.pick>=0?L[w.pick]+'. '+w.q.a[w.pick]:'(bỏ trống)'}</span><br>
      <span class="g">Đúng: ${L[w.q.c]}. ${w.q.a[w.q.c]}</span><br><small>📚 ${w.q.ref} · ${w.q.src}</small></div>`).join(''):'<p style="text-align:center">Đúng toàn bộ – xuất sắc! 👏</p>')+
-   `<div class="row"><button class="btn gold" onclick="exStart(false)">Làm đề mới</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
+   `<div class="row"><button class="btn gold" onclick="exStart(false,${X.n})">Làm đề mới</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
   X=null;scrollTo(0,0);
 }
-$('mExam').onclick=()=>{if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false)};
+function exNew(N){if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false,N)}
+$('mExam').onclick=()=>exNew(60);
+$('mExam30').onclick=()=>exNew(30);
 $('mResume').onclick=()=>exStart(true);
 function exCheckResume(){const s=LS.get('ktc_exam',null);$('mResume').style.display=(s&&s.end>Date.now())?'block':'none';if(s&&s.end<=Date.now()){/* hết hạn khi đóng trang: chấm luôn */ }}
 const _rm=refreshMenu;refreshMenu=function(){_rm();exCheckResume()};
@@ -340,6 +361,8 @@ const _rm=refreshMenu;refreshMenu=function(){_rm();exCheckResume()};
 $('mCompete').onclick=()=>start('compete');
 $('mStudy').onclick=()=>start('study');
 $('mAll').onclick=()=>start('all');
+$('mAllReset').onclick=()=>{if(confirm('Xóa tiến độ và ôn lại từ câu 1?'))start('all',true)};
+$('topic').onchange=refreshMenu;
 $('mWrong').onclick=()=>start('wrong');
 const TOPICS=[...new Set(QUESTIONS.map(q=>q.topic))];
 $('topic').innerHTML='<option value="*">📚 Tất cả chủ đề ('+QUESTIONS.length+' câu)</option>'+TOPICS.map(t=>`<option value="${t}">${t} (${QUESTIONS.filter(q=>q.topic===t).length})</option>`).join('');
