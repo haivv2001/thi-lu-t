@@ -109,6 +109,11 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
         <div id="modeLbl" class="sub" style="margin:0"></div>
         <div class="timer" id="timer">30</div>
       </div>
+      <div id="jump" style="display:none;gap:8px;align-items:center;justify-content:center;margin:0 0 10px;flex-wrap:wrap">
+        <span>🔢 Nhảy đến câu</span>
+        <input id="jumpN" type="number" inputmode="numeric" min="1" class="btn" style="width:110px;text-align:center;padding:8px">
+        <button class="btn gold" id="jumpGo" style="padding:8px 16px">Đi</button>
+      </div>
       <div class="q"><div class="tag" id="tag"></div><div id="qtext"></div></div>
       <div class="ans" id="ans"></div>
       <div class="panel" id="panel"></div>
@@ -187,6 +192,8 @@ function start(mode,fresh){
   $('timer').style.display=comp?'grid':'none';
   document.querySelector('.life').style.display=comp?'flex':'none';
   $('stop').style.display=(comp||mode==='all')?'inline-block':'none';
+  $('jump').style.display=mode==='all'?'flex':'none';
+  $('jumpN').max=pool.length;$('jumpN').placeholder='1–'+pool.length;$('jumpN').value='';
   $('modeLbl').textContent=comp?'Thi đấu':mode==='wrong'?'Ôn lại câu sai':mode==='all'?'Ôn tập tất cả':'Ôn tập';
   ['l5050','lAud','lPhone'].forEach(id=>$(id).disabled=false);
   render();
@@ -245,7 +252,7 @@ function finish(stopped){
   const won=comp?(lost?score():(S.right>0?LADDER[S.right-1]:0)):0;
   if(comp&&won>best){best=won;LS.set('ktc_best',best)}
   $('game').style.display='none';const r=$('result');r.style.display='block';
-  const nAns=S.i-S.i0+(S.locked?1:0);
+  const nAns=S.right+S.wrong.length;
   const pct=nAns?Math.round(S.right/nAns*100):0;
   const g=S.mode==='all'?allGet(S.tp):null;
   r.innerHTML=`<h2>${comp?(lost?'Rất tiếc!':stopped?'Bạn đã dừng cuộc chơi':'🎉 Chúc mừng, bạn đã chinh phục!'):g?'Đã lưu tiến độ ôn tập':'Hoàn thành ôn tập'}</h2>
@@ -361,6 +368,17 @@ const _rm=refreshMenu;refreshMenu=function(){_rm();exCheckResume()};
 $('mCompete').onclick=()=>start('compete');
 $('mStudy').onclick=()=>start('study');
 $('mAll').onclick=()=>start('all');
+function jumpTo(){
+  if(!S||S.mode!=='all')return;
+  const n=parseInt($('jumpN').value,10),N=S.qs.length;
+  if(!(n>=1&&n<=N)){alert('Nhập số câu từ 1 đến '+N);return}
+  clearInterval(S.t);S.i=n-1;
+  const g=allGet(S.tp)||{right:0,done:0};
+  allSet(S.tp,{...g,i:S.i,n:N,d:Date.now()});
+  $('jumpN').value='';$('jumpN').blur();render();scrollTo(0,0);
+}
+$('jumpGo').onclick=jumpTo;
+$('jumpN').onkeydown=e=>{if(e.key==='Enter')jumpTo()};
 $('mAllReset').onclick=()=>{if(confirm('Xóa tiến độ và ôn lại từ câu 1?'))start('all',true)};
 $('topic').onchange=refreshMenu;
 $('mWrong').onclick=()=>start('wrong');
