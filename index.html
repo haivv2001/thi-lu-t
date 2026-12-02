@@ -91,6 +91,10 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
     </select>
     <button class="btn gold" id="mExam">📝 Thi thử – 60 câu, chấm điểm khi nộp</button>
     <button class="btn gold" id="mExam30">📝 Thi thử – 30 câu, chấm điểm khi nộp</button>
+    <div class="btn" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;cursor:default">
+      <select id="setSel" style="padding:8px;border-radius:10px;border:1px solid #fff5;background:#0b1040;color:#fff;font-size:15px;max-width:230px"></select>
+      <button class="btn gold" id="mSet" style="padding:8px 16px">📋 Làm đề</button>
+    </div>
     <button class="btn" id="mResume" style="display:none">⏱ Tiếp tục bài thi đang làm dở</button>
     <button class="btn" id="mAll">📚 Ôn tập tất cả – toàn bộ câu của chủ đề</button>
     <div class="btn" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;cursor:default">
@@ -155,6 +159,7 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
 
 <script src="questions.js"></script>
 <script src="situations.js"></script>
+<script src="exams.js"></script>
 <script>
 const LADDER=[200,400,600,1000,2000,3000,6000,10000,14000,22000,30000,40000,60000,85000,150000];
 const SAFE=[4,9,14]; // mốc an toàn (chỉ số)
@@ -313,26 +318,28 @@ $('stop').onclick=()=>{if(S.mode==='compete'){if(S.locked)return;S.locked=true}c
 const EX_N=60; // mặc định
 let X=null; // {qs,ans,i,end,t,topic}
 const pad=n=>String(n).padStart(2,'0');
-function exSave(){if(!X)return;LS.set('ktc_exam',{srcs:X.qs.map(q=>q.src),perm:X.qs.map(q=>q.perm),ans:X.ans,i:X.i,end:X.end,min:X.min,topic:X.topic,n:X.n})}
-function exStart(resume,N){
-  N=N||EX_N;
+function exSave(){if(!X)return;LS.set('ktc_exam',{srcs:X.qs.map(q=>q.src),perm:X.qs.map(q=>q.perm),ans:X.ans,i:X.i,end:X.end,min:X.min,topic:X.topic,n:X.n,set:X.set})}
+function exStart(resume,N,set){
+  N=N||EX_N;if(set==null)set=null;
   let saved=resume?LS.get('ktc_exam',null):null;
   if(saved){
     const by=Object.fromEntries(QUESTIONS.map(q=>[q.src,q]));
     const qs=saved.srcs.map((s,k)=>{const q=by[s];if(!q)return null;return {...q,a:saved.perm[k].map(i=>q.a[i]),c:saved.perm[k].indexOf(q.c),perm:saved.perm[k]}});
-    if(qs.some(q=>!q)){saved=null}else X={qs,ans:saved.ans,i:saved.i,end:saved.end,min:saved.min||120,topic:saved.topic,n:saved.srcs.length};
+    if(qs.some(q=>!q)){saved=null}else X={qs,ans:saved.ans,i:saved.i,end:saved.end,min:saved.min||120,topic:saved.topic,n:saved.srcs.length,set:saved.set??null};
   }
   if(!saved){
-    const tp=$('topic').value;
-    let pool=QUESTIONS.filter(q=>tp==='*'||q.topic===tp);
+    const tp=set!=null?'*':$('topic').value;
+    let pool;
+    if(set!=null){const by=Object.fromEntries(QUESTIONS.map(q=>[q.src,q]));pool=EXAM_SETS[set].map(s=>by[s]).filter(Boolean);N=pool.length}
+    else pool=QUESTIONS.filter(q=>tp==='*'||q.topic===tp);
     if(pool.length<N){alert('Chủ đề này chỉ có '+pool.length+' câu, chưa đủ '+N+' câu để thi thử. Hãy chọn "Tất cả chủ đề".');return}
-    pool=shuffle(pool).slice(0,N).map(q=>{
+    pool=(set!=null?pool:shuffle(pool).slice(0,N)).map(q=>{
       const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));
       const perm=lock?[0,1,2,3]:shuffle([0,1,2,3]);
       return {...q,a:perm.map(i=>q.a[i]),c:perm.indexOf(q.c),perm}
     });
     const mins=+$('exTime').value||120;
-    X={qs:pool,ans:Array(N).fill(-1),i:0,end:Date.now()+mins*60000,min:mins,topic:tp,n:N};
+    X={qs:pool,ans:Array(N).fill(-1),i:0,end:Date.now()+mins*60000,min:mins,topic:tp,n:N,set};
   }
   X.t=setInterval(exTick,1000);
   $('menu').style.display='none';$('result').style.display='none';$('game').style.display='none';$('exam').style.display='block';
@@ -352,7 +359,7 @@ function exRender(){
   document.querySelectorAll('#exAns .a').forEach(b=>b.onclick=()=>{X.ans[X.i]=X.ans[X.i]===+b.dataset.i?-1:+b.dataset.i;exSave();exRender()});
   $('exPal').innerHTML=X.qs.map((_,k)=>`<button data-k="${k}" class="${X.ans[k]>=0?'done ':''}${k===X.i?'cur':''}">${k+1}</button>`).join('');
   document.querySelectorAll('#exPal button').forEach(b=>b.onclick=()=>{X.i=+b.dataset.k;exSave();exRender()});
-  $('exMin').textContent=X.n+' câu · '+X.min+' phút';$('exProg').textContent='Đã làm '+X.ans.filter(a=>a>=0).length+'/'+X.n;
+  $('exMin').textContent=(X.set!=null?'Đề '+(X.set+1)+' · ':'')+X.n+' câu · '+X.min+' phút';$('exProg').textContent='Đã làm '+X.ans.filter(a=>a>=0).length+'/'+X.n;
   $('exPrev').disabled=X.i===0;$('exNext').disabled=X.i===X.n-1;
 }
 $('exPrev').onclick=()=>{if(X.i>0){X.i--;exSave();exRender();scrollTo(0,0)}};
@@ -369,25 +376,32 @@ function exFinish(timeout){
   const used=Math.min(X.min*60,Math.round((X.min*60000-(X.end-Date.now()))/1000));
   const score=(ok/X.n*10).toFixed(2);
   const hist=LS.get('ktc_exam_hist',[]);hist.unshift({d:Date.now(),score:+score,ok,n:X.n});LS.set('ktc_exam_hist',hist.slice(0,20));
+  if(X.set!=null){const o=LS.get('ktc_sets',{}),k=X.set,p=o[k];o[k]={best:Math.max(+score,p?p.best:0),last:+score,times:(p?p.times:0)+1,d:Date.now()};LS.set('ktc_sets',o)}
   LS.set('ktc_exam',null);
   const byT={};X.qs.forEach((q,k)=>{const t=byT[q.topic]=byT[q.topic]||{n:0,ok:0};t.n++;if(X.ans[k]===q.c)t.ok++});
   const r=$('result');$('exam').style.display='none';r.style.display='block';
-  r.innerHTML=`<h2>${timeout?'⏰ Hết giờ – bài đã được nộp tự động':'📝 Kết quả thi thử'}</h2>
+  r.innerHTML=`<h2>${timeout?'⏰ Hết giờ – bài đã được nộp tự động':X.set!=null?'📋 Kết quả Đề số '+(X.set+1):'📝 Kết quả thi thử'}</h2>
    <div class="big">${score} / 10 điểm</div>
    <div class="sc"><div><b style="color:var(--ok)">${ok}</b>đúng</div><div><b style="color:var(--bad)">${X.n-ok-blank}</b>sai</div><div><b>${blank}</b>bỏ trống</div><div><b>${pad(used/3600|0)}:${pad(used%3600/60|0)}:${pad(used%60)}</b>thời gian làm</div></div>
    <h3>Theo chủ đề</h3>`+Object.entries(byT).map(([t,v])=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid #fff2;padding:4px 0"><span>${t}</span><b>${v.ok}/${v.n}</b></div>`).join('')+
    (bad.length?`<h3>📝 Xem lại ${bad.length} câu chưa đúng</h3>`+bad.map(w=>`<div class="rv"><b>Câu ${w.n}. ${w.q.q}</b><br>
      <span class="r">Bạn chọn: ${w.pick>=0?L[w.pick]+'. '+w.q.a[w.pick]:'(bỏ trống)'}</span><br>
      <span class="g">Đúng: ${L[w.q.c]}. ${w.q.a[w.q.c]}</span><br><small>📚 ${w.q.ref} · ${w.q.src}</small></div>`).join(''):'<p style="text-align:center">Đúng toàn bộ – xuất sắc! 👏</p>')+
-   `<div class="row"><button class="btn gold" onclick="exStart(false,${X.n})">Làm đề mới</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
+   `<div class="row"><button class="btn gold" onclick="${X.set!=null?`exStart(false,30,${X.set+1<EXAM_SETS.length?X.set+1:0})`:`exStart(false,${X.n})`}">${X.set!=null?'Làm đề tiếp theo':'Làm đề mới'}</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
   X=null;scrollTo(0,0);
 }
 function exNew(N){if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false,N)}
+function setsMenu(){
+  if(typeof EXAM_SETS==='undefined')return;const o=LS.get('ktc_sets',{}),cur=$('setSel').value;
+  $('setSel').innerHTML=EXAM_SETS.map((s,k)=>`<option value="${k}">Đề ${k+1} (${s.length} câu)${o[k]?` ✓ ${o[k].best}đ`:''}</option>`).join('');
+  if(cur!=='')$('setSel').value=cur;else{const k=EXAM_SETS.findIndex((_,k)=>!o[k]);$('setSel').value=k<0?0:k}
+}
+$('mSet').onclick=()=>{if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false,30,+$('setSel').value)};
 $('mExam').onclick=()=>exNew(60);
 $('mExam30').onclick=()=>exNew(30);
 $('mResume').onclick=()=>exStart(true);
 function exCheckResume(){const s=LS.get('ktc_exam',null);$('mResume').style.display=(s&&s.end>Date.now())?'block':'none';if(s&&s.end<=Date.now()){/* hết hạn khi đóng trang: chấm luôn */ }}
-const _rm=refreshMenu;refreshMenu=function(){_rm();exCheckResume()};
+const _rm=refreshMenu;refreshMenu=function(){_rm();exCheckResume();setsMenu()};
 
 $('mCompete').onclick=()=>start('compete');
 $('mStudy').onclick=()=>start('study');

@@ -4,7 +4,7 @@ Game trắc nghiệm vừa chơi vừa học, ôn thi giáo viên (Luật Viên 
 
 ## Chạy game
 
-Mở file `index.html` bằng trình duyệt (không cần cài đặt gì). Ba file `index.html`, `questions.js`, `situations.js` phải nằm cùng thư mục.
+Mở file `index.html` bằng trình duyệt (không cần cài đặt gì). Bốn file `index.html`, `questions.js`, `situations.js`, `exams.js` phải nằm cùng thư mục.
 
 Có thể đưa lên GitHub Pages: Settings → Pages → chọn branch `main`, thư mục `/ (root)`.
 
@@ -14,6 +14,7 @@ Có thể đưa lên GitHub Pages: Settings → Pages → chọn branch `main`, 
 - **Ôn tập**: 20 câu ngẫu nhiên, không giới hạn thời gian.
 - **Ôn tập tất cả**: toàn bộ câu của chủ đề đã chọn, giữ đúng thứ tự trong tài liệu. Tiến độ tự lưu theo từng chủ đề, lần sau làm tiếp; có nút làm lại từ câu 1. Ô **Nhảy đến câu** để chuyển nhanh tới câu bất kỳ (ví dụ làm trên điện thoại đến câu 350 thì sang máy tính nhập 350).
 - **Tình huống giả lập**: 277 câu tình huống (Cô A, Thầy B…) soạn từ tài liệu lý thuyết, chia 3 mức Khó/Trung bình/Dễ, chơi theo thứ tự khó → dễ hoặc lọc từng mức. Sau mỗi câu có giải thích và trích dẫn nguyên văn điều khoản.
+- **Bộ đề cố định**: 74 đề (`exams.js`) chia ngẫu nhiên từ toàn bộ 2.198 câu ôn tập, mỗi câu chỉ nằm ở đúng 1 đề (đề 1–73: 30 câu, đề 74: 8 câu còn lại). Đề nào đã làm sẽ hiện ✓ và điểm cao nhất.
 - **Ôn lại câu sai**: các câu từng làm sai được lưu trong trình duyệt.
 - **Thi thử**: đề 60 câu hoặc 30 câu, chọn 20/30/60/90/120 phút, chấm điểm thang 10 khi nộp bài, có thể tiếp tục bài làm dở.
 
