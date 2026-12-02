@@ -93,7 +93,17 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
     <button class="btn gold" id="mExam30">📝 Thi thử – 30 câu, chấm điểm khi nộp</button>
     <button class="btn" id="mResume" style="display:none">⏱ Tiếp tục bài thi đang làm dở</button>
     <button class="btn" id="mAll">📚 Ôn tập tất cả – toàn bộ câu của chủ đề</button>
+    <div class="btn" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;cursor:default">
+      <span>🔢 Nhảy đến câu</span>
+      <input id="mJumpN" type="number" inputmode="numeric" min="1" style="width:100px;text-align:center;padding:8px;border-radius:10px;border:1px solid #fff5;background:#0b1040;color:#fff;font-size:16px">
+      <button class="btn gold" id="mJumpGo" style="padding:8px 16px">Đi</button>
+    </div>
     <button class="btn" id="mAllReset" style="display:none">↺ Ôn tập tất cả – làm lại từ câu 1</button>
+    <select id="situLv" class="btn" style="text-align:center" title="Mức độ câu tình huống">
+      <option value="all">🧩 Tình huống: tất cả mức (khó → dễ)</option><option value="3">🔴 Tình huống: chỉ câu Khó</option>
+      <option value="2">🟡 Tình huống: chỉ câu Trung bình</option><option value="1">🟢 Tình huống: chỉ câu Dễ</option>
+    </select>
+    <button class="btn gold" id="mSitu">🧩 Tình huống giả lập (<span id="situN">0</span> câu)</button>
     <button class="btn" id="mWrong">🔁 Ôn lại các câu từng sai (<span id="wrongN">0</span>)</button>
     <div class="stats" id="stats"></div>
   </div>
@@ -111,7 +121,7 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
       </div>
       <div id="jump" style="display:none;gap:8px;align-items:center;justify-content:center;margin:0 0 10px;flex-wrap:wrap">
         <span>🔢 Nhảy đến câu</span>
-        <input id="jumpN" type="number" inputmode="numeric" min="1" class="btn" style="width:110px;text-align:center;padding:8px">
+        <input id="jumpN" type="number" inputmode="numeric" min="1" style="width:100px;text-align:center;padding:8px;border-radius:10px;border:1px solid #fff5;background:#0b1040;color:#fff;font-size:16px">
         <button class="btn gold" id="jumpGo" style="padding:8px 16px">Đi</button>
       </div>
       <div class="q"><div class="tag" id="tag"></div><div id="qtext"></div></div>
@@ -144,6 +154,7 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
 </div>
 
 <script src="questions.js"></script>
+<script src="situations.js"></script>
 <script>
 const LADDER=[200,400,600,1000,2000,3000,6000,10000,14000,22000,30000,40000,60000,85000,150000];
 const SAFE=[4,9,14]; // mốc an toàn (chỉ số)
@@ -155,15 +166,21 @@ let best=LS.get('ktc_best',0);
 const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const L="ABCD";
 const fmt=n=>n.toLocaleString('vi-VN');
+const SIT=typeof SITUATIONS!=='undefined'?SITUATIONS:[];
+const BANK=QUESTIONS.concat(SIT);
+const LV={3:'🔴 Khó',2:'🟡 Trung bình',1:'🟢 Dễ'};
+const esc=s=>String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
 
 let S; // state
 function refreshMenu(){
-  $('wrongN').textContent=[...wrongSet].filter(s=>QUESTIONS.some(q=>q.src===s)).length;
+  $('wrongN').textContent=[...wrongSet].filter(s=>BANK.some(q=>q.src===s)).length;
   $('stats').innerHTML=`Ngân hàng: <b>${QUESTIONS.length}</b> câu · Điểm cao nhất: <b>${fmt(best)}</b>`;
   $('mWrong').disabled=+$('wrongN').textContent===0;
   const g=allGet($('topic').value);
   $('mAll').textContent=g?`📚 Ôn tập tất cả – làm tiếp từ câu ${g.i+1}/${g.n}`:'📚 Ôn tập tất cả – theo thứ tự tài liệu, tự lưu tiến độ';
   $('mAllReset').style.display=g?'block':'none';
+  {const tp=$('topic').value,lv=$('situLv').value;$('situN').textContent=SIT.filter(q=>(tp==='*'||q.topic===tp)&&(lv==='all'||q.level==+lv)).length;$('mSitu').disabled=$('situN').textContent==='0'}
+  $('mJumpN').placeholder='1–'+QUESTIONS.filter(q=>$('topic').value==='*'||q.topic===$('topic').value).length;
 }
 function prep(q){ // trộn đáp án trừ khi có phương án "tất cả"
   const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));
@@ -175,8 +192,14 @@ const allGet=tp=>LS.get('ktc_all',{})[tp]||null;
 function allSet(tp,v){const o=LS.get('ktc_all',{});if(v)o[tp]=v;else delete o[tp];LS.set('ktc_all',o)}
 function start(mode,fresh){
   const tp=$('topic').value;
-  let pool=QUESTIONS.filter(q=>(tp==='*'||q.topic===tp)&&(mode!=='wrong'||wrongSet.has(q.src)));
-  pool=(mode==='all'?pool:shuffle(pool)).map(prep);
+  let pool;
+  if(mode==='situ'){const lv=$('situLv').value;
+    pool=SIT.filter(q=>(tp==='*'||q.topic===tp)&&(lv==='all'||q.level==+lv));
+    pool=[3,2,1].flatMap(l=>shuffle(pool.filter(q=>q.level===l))).map(prep);
+  }else{
+    pool=(mode==='wrong'?BANK:QUESTIONS).filter(q=>(tp==='*'||q.topic===tp)&&(mode!=='wrong'||wrongSet.has(q.src)));
+    pool=(mode==='all'?pool:shuffle(pool)).map(prep);
+  }
   if(mode==='compete')pool=pool.slice(0,LADDER.length);
   if(mode==='study')pool=pool.slice(0,20);
   if(!pool.length)return;
@@ -191,10 +214,10 @@ function start(mode,fresh){
   $('ladder').style.display=comp?'flex':'none';
   $('timer').style.display=comp?'grid':'none';
   document.querySelector('.life').style.display=comp?'flex':'none';
-  $('stop').style.display=(comp||mode==='all')?'inline-block':'none';
+  $('stop').style.display=(comp||mode==='all'||mode==='situ')?'inline-block':'none';
   $('jump').style.display=mode==='all'?'flex':'none';
   $('jumpN').max=pool.length;$('jumpN').placeholder='1–'+pool.length;$('jumpN').value='';
-  $('modeLbl').textContent=comp?'Thi đấu':mode==='wrong'?'Ôn lại câu sai':mode==='all'?'Ôn tập tất cả':'Ôn tập';
+  $('modeLbl').textContent=comp?'Thi đấu':mode==='wrong'?'Ôn lại câu sai':mode==='all'?'Ôn tập tất cả':mode==='situ'?'Tình huống giả lập':'Ôn tập';
   ['l5050','lAud','lPhone'].forEach(id=>$(id).disabled=false);
   render();
 }
@@ -203,7 +226,7 @@ function drawLadder(){
 }
 function render(){
   const q=S.qs[S.i];S.locked=false;
-  $('tag').textContent=`Câu ${S.i+1}/${S.qs.length} · ${q.topic}`;
+  $('tag').textContent=`Câu ${S.i+1}/${S.qs.length} · ${q.topic}`+(q.level?` · ${LV[q.level]}`:'');
   $('qtext').textContent=q.q;
   $('ans').innerHTML=q.a.map((t,i)=>`<button class="a" data-i="${i}"><b>${L[i]}.</b><span>${t}</span></button>`).join('');
   document.querySelectorAll('.a').forEach(b=>b.onclick=()=>pick(+b.dataset.i));
@@ -230,6 +253,7 @@ function answer(i){
   const lr=$('learn');lr.className='learn'+(ok?'':' wrong');lr.style.display='block';
   lr.innerHTML=`<h3>${ok?'✅ Chính xác!':i<0?'⏰ Hết giờ!':'❌ Chưa đúng!'}</h3>
    Đáp án đúng: <b>${L[q.c]}. ${q.a[q.c]}</b><br>📚 Ghi nhớ – căn cứ: <span class="ref">${q.ref}</span><br>
+   ${q.explain?`💡 ${esc(q.explain)}<br>`:''}${q.quote?`<div style="margin:6px 0;padding:6px 10px;border-left:3px solid var(--gold);font-style:italic;opacity:.9">“${esc(q.quote)}”</div>`:''}
    <small style="color:var(--mut)">Mã câu: ${q.src}</small>`;
   const last=S.i===S.qs.length-1;
   if(S.mode==='all'){const g=allGet(S.tp)||{right:0,done:0};
@@ -378,9 +402,21 @@ function jumpTo(){
   $('jumpN').value='';$('jumpN').blur();render();scrollTo(0,0);
 }
 $('jumpGo').onclick=jumpTo;
+function menuJump(){
+  const tp=$('topic').value,N=QUESTIONS.filter(q=>tp==='*'||q.topic===tp).length;
+  const n=parseInt($('mJumpN').value,10);
+  if(!(n>=1&&n<=N)){alert('Nhập số câu từ 1 đến '+N);return}
+  const g=allGet(tp)||{right:0,done:0};
+  allSet(tp,{...g,i:n-1,n:N,d:Date.now()});
+  $('mJumpN').value='';start('all');
+}
+$('mJumpGo').onclick=menuJump;
+$('mJumpN').onkeydown=e=>{if(e.key==='Enter')menuJump()};
 $('jumpN').onkeydown=e=>{if(e.key==='Enter')jumpTo()};
 $('mAllReset').onclick=()=>{if(confirm('Xóa tiến độ và ôn lại từ câu 1?'))start('all',true)};
 $('topic').onchange=refreshMenu;
+$('mSitu').onclick=()=>start('situ');
+$('situLv').onchange=refreshMenu;
 $('mWrong').onclick=()=>start('wrong');
 const TOPICS=[...new Set(QUESTIONS.map(q=>q.topic))];
 $('topic').innerHTML='<option value="*">📚 Tất cả chủ đề ('+QUESTIONS.length+' câu)</option>'+TOPICS.map(t=>`<option value="${t}">${t} (${QUESTIONS.filter(q=>q.topic===t).length})</option>`).join('');
