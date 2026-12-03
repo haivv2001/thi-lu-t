@@ -71,6 +71,8 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
 .pal button{padding:7px 0;border-radius:8px;border:2px solid var(--line);background:#12186f;color:var(--tx);cursor:pointer;font-size:13px}
 .pal button.done{background:#2a5bd7}
 .pal button.cur{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold) inset}
+.pal button.r{background:var(--ok)!important;color:#fff}.pal button.w{background:var(--bad)!important;color:#fff}
+#exLearn{display:none}
 .a.picked{background:#b98300;border-color:#ffe38f}
 .sc{display:flex;justify-content:center;gap:24px;flex-wrap:wrap;margin:10px 0}
 .sc div{text-align:center;color:var(--mut);font-size:14px}.sc b{display:block;font-size:28px;color:var(--tx)}
@@ -94,6 +96,11 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
     <div class="btn" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;cursor:default">
       <select id="setSel" style="padding:8px;border-radius:10px;border:1px solid #fff5;background:#0b1040;color:#fff;font-size:15px;max-width:230px"></select>
       <button class="btn gold" id="mSet" style="padding:8px 16px">📋 Làm đề</button>
+    </div>
+    <div class="btn" style="display:flex;gap:8px;align-items:center;justify-content:center;flex-wrap:wrap;cursor:default">
+      <span>Mã bộ đề: <b id="seedLbl"></b></span>
+      <button class="btn" id="mReseed" style="padding:8px 12px">🔀 Xáo lại bộ đề</button>
+      <button class="btn" id="mSeedIn" style="padding:8px 12px">🔢 Nhập mã</button>
     </div>
     <button class="btn" id="mResume" style="display:none">⏱ Tiếp tục bài thi đang làm dở</button>
     <button class="btn" id="mAll">📚 Ôn tập tất cả – toàn bộ câu của chủ đề</button>
@@ -142,12 +149,15 @@ select.btn option{background:#141a5e;color:#f4f6ff;padding:6px}
     <div class="ex-top">
       <div><b>📝 Thi thử</b> · <span id="exMin"></span> · <span id="exProg"></span></div>
       <div class="ex-clock" id="exClock">02:00:00</div>
+      <label style="display:flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="exInstant" style="width:18px;height:18px"> Hiện đúng/sai ngay</label>
+      <button class="btn" id="exShuffle" title="Xáo lại thứ tự câu và đáp án, làm lại từ đầu">🔀 Đảo thứ tự câu</button>
       <button class="btn gold" id="exSubmit">Nộp bài</button>
     </div>
     <div class="ex-body">
       <div>
         <div class="q"><div class="tag" id="exTag"></div><div id="exQ"></div></div>
         <div class="ans" id="exAns"></div>
+        <div class="learn" id="exLearn"></div>
         <div class="row"><button class="btn" id="exPrev">⬅ Câu trước</button><button class="btn" id="exNext">Câu sau ➜</button></div>
       </div>
       <div class="pal" id="exPal"></div>
@@ -330,7 +340,7 @@ function exStart(resume,N,set){
   if(!saved){
     const tp=set!=null?'*':$('topic').value;
     let pool;
-    if(set!=null){const by=Object.fromEntries(QUESTIONS.map(q=>[q.src,q]));pool=EXAM_SETS[set].map(s=>by[s]).filter(Boolean);N=pool.length}
+    if(set!=null){const by=Object.fromEntries(QUESTIONS.map(q=>[q.src,q]));pool=SETS[set].map(s=>by[s]).filter(Boolean);N=pool.length}
     else pool=QUESTIONS.filter(q=>tp==='*'||q.topic===tp);
     if(pool.length<N){alert('Chủ đề này chỉ có '+pool.length+' câu, chưa đủ '+N+' câu để thi thử. Hãy chọn "Tất cả chủ đề".');return}
     pool=(set!=null?pool:shuffle(pool).slice(0,N)).map(q=>{
@@ -355,13 +365,27 @@ function exRender(){
   const q=X.qs[X.i];
   $('exTag').textContent=`Câu ${X.i+1}/${X.n} · ${q.topic}`;
   $('exQ').textContent=q.q;
-  $('exAns').innerHTML=q.a.map((t,i)=>`<button class="a${X.ans[X.i]===i?' picked':''}" data-i="${i}"><b>${L[i]}.</b><span>${t}</span></button>`).join('');
-  document.querySelectorAll('#exAns .a').forEach(b=>b.onclick=()=>{X.ans[X.i]=X.ans[X.i]===+b.dataset.i?-1:+b.dataset.i;exSave();exRender()});
-  $('exPal').innerHTML=X.qs.map((_,k)=>`<button data-k="${k}" class="${X.ans[k]>=0?'done ':''}${k===X.i?'cur':''}">${k+1}</button>`).join('');
+  const inst=exInst(),me=X.ans[X.i],shown=inst&&me>=0;
+  $('exAns').innerHTML=q.a.map((t,i)=>{let c='a';if(shown){if(i===q.c)c+=' ok';else if(i===me)c+=' bad'}else if(me===i)c+=' picked';
+    return `<button class="${c}" data-i="${i}"${shown?' disabled':''}><b>${L[i]}.</b><span>${t}</span></button>`}).join('');
+  document.querySelectorAll('#exAns .a').forEach(b=>b.onclick=()=>{if(exInst()&&X.ans[X.i]>=0)return;X.ans[X.i]=X.ans[X.i]===+b.dataset.i?-1:+b.dataset.i;exSave();exRender()});
+  const lr=$('exLearn');
+  if(shown){const ok=me===q.c;lr.className='learn'+(ok?'':' wrong');lr.style.display='block';
+    lr.innerHTML=`<h3>${ok?'✅ Chính xác!':'❌ Chưa đúng!'}</h3>Đáp án đúng: <b>${L[q.c]}. ${q.a[q.c]}</b><br>📚 Căn cứ: <span class="ref">${q.ref}</span><br><small style="color:var(--mut)">Mã câu: ${q.src}</small>`}
+  else lr.style.display='none';
+  $('exPal').innerHTML=X.qs.map((qq,k)=>`<button data-k="${k}" class="${X.ans[k]>=0?(inst?(X.ans[k]===qq.c?'r ':'w '):'done '):''}${k===X.i?'cur':''}">${k+1}</button>`).join('');
   document.querySelectorAll('#exPal button').forEach(b=>b.onclick=()=>{X.i=+b.dataset.k;exSave();exRender()});
   $('exMin').textContent=(X.set!=null?'Đề '+(X.set+1)+' · ':'')+X.n+' câu · '+X.min+' phút';$('exProg').textContent='Đã làm '+X.ans.filter(a=>a>=0).length+'/'+X.n;
   $('exPrev').disabled=X.i===0;$('exNext').disabled=X.i===X.n-1;
 }
+function exInst(){return $('exInstant').checked}
+$('exInstant').checked=LS.get('ktc_instant',true);
+$('exInstant').onchange=()=>{LS.set('ktc_instant',$('exInstant').checked);if(X)exRender()};
+$('exShuffle').onclick=()=>{
+  if(!X||!confirm('Xáo lại thứ tự câu và đáp án? Các câu đã làm sẽ bị xóa, đồng hồ tính lại từ đầu.'))return;
+  X.qs=shuffle(X.qs).map(q=>{const lock=q.a.some(x=>/tất cả|cả A|cả hai|đều đúng/i.test(x));const p=lock?[0,1,2,3]:shuffle([0,1,2,3]);
+    const perm=p.map(i=>q.perm[i]);return {...q,a:p.map(i=>q.a[i]),c:p.indexOf(q.c),perm}});
+  X.ans=Array(X.n).fill(-1);X.i=0;X.end=Date.now()+X.min*60000;exSave();exTick();exRender();scrollTo(0,0)};
 $('exPrev').onclick=()=>{if(X.i>0){X.i--;exSave();exRender();scrollTo(0,0)}};
 $('exNext').onclick=()=>{if(X.i<X.n-1){X.i++;exSave();exRender();scrollTo(0,0)}};
 $('exSubmit').onclick=()=>{
@@ -387,14 +411,31 @@ function exFinish(timeout){
    (bad.length?`<h3>📝 Xem lại ${bad.length} câu chưa đúng</h3>`+bad.map(w=>`<div class="rv"><b>Câu ${w.n}. ${w.q.q}</b><br>
      <span class="r">Bạn chọn: ${w.pick>=0?L[w.pick]+'. '+w.q.a[w.pick]:'(bỏ trống)'}</span><br>
      <span class="g">Đúng: ${L[w.q.c]}. ${w.q.a[w.q.c]}</span><br><small>📚 ${w.q.ref} · ${w.q.src}</small></div>`).join(''):'<p style="text-align:center">Đúng toàn bộ – xuất sắc! 👏</p>')+
-   `<div class="row"><button class="btn gold" onclick="${X.set!=null?`exStart(false,30,${X.set+1<EXAM_SETS.length?X.set+1:0})`:`exStart(false,${X.n})`}">${X.set!=null?'Làm đề tiếp theo':'Làm đề mới'}</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
+   `<div class="row"><button class="btn gold" onclick="${X.set!=null?`exStart(false,30,${X.set+1<SETS.length?X.set+1:0})`:`exStart(false,${X.n})`}">${X.set!=null?'Làm đề tiếp theo':'Làm đề mới'}</button><button class="btn" onclick="toMenu()">Về menu</button></div>`;
   X=null;scrollTo(0,0);
 }
 function exNew(N){if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false,N)}
+/* Bộ đề: mã 0 = bộ gốc trong exams.js; mã khác = chia lại ngẫu nhiên theo mã (cùng mã → cùng bộ đề trên mọi máy) */
+function rng32(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function buildSets(seed){
+  const r=rng32(seed),sh=a=>{for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+  const by={};QUESTIONS.forEach(q=>(by[q.topic]=by[q.topic]||[]).push(q.src));
+  const order=Object.keys(by).sort().flatMap(k=>sh(by[k].slice()));
+  const full=Math.floor(order.length/30),sets=Array.from({length:full},()=>[]);
+  order.slice(0,full*30).forEach((s,j)=>sets[j%full].push(s));
+  if(order.length>full*30)sets.push(order.slice(full*30));
+  return sets.map(sh);
+}
+let SEED=+LS.get('ktc_seed',0)||0;
+let SETS=SEED?buildSets(SEED):(typeof EXAM_SETS!=='undefined'?EXAM_SETS:buildSets(1));
+function useSeed(s){SEED=s;LS.set('ktc_seed',s);SETS=s?buildSets(s):EXAM_SETS;LS.set('ktc_sets',{});$('setSel').value='';refreshMenu()}
+$('mReseed').onclick=()=>{if(!confirm('Chia lại ngẫu nhiên toàn bộ câu vào các đề (vẫn không trùng câu giữa các đề)? Điểm các đề đã làm sẽ được xóa.'))return;useSeed(1000+Math.floor(Math.random()*9000))};
+$('mSeedIn').onclick=()=>{const v=prompt('Nhập mã bộ đề (số in ở máy kia; 0 = bộ đề gốc):',SEED);if(v===null)return;const s=parseInt(v,10);if(!(s>=0)){alert('Mã không hợp lệ');return}if(s!==SEED)useSeed(s)};
 function setsMenu(){
-  if(typeof EXAM_SETS==='undefined')return;const o=LS.get('ktc_sets',{}),cur=$('setSel').value;
-  $('setSel').innerHTML=EXAM_SETS.map((s,k)=>`<option value="${k}">Đề ${k+1} (${s.length} câu)${o[k]?` ✓ ${o[k].best}đ`:''}</option>`).join('');
-  if(cur!=='')$('setSel').value=cur;else{const k=EXAM_SETS.findIndex((_,k)=>!o[k]);$('setSel').value=k<0?0:k}
+  $('seedLbl').textContent=SEED||'0 (gốc)';
+  const o=LS.get('ktc_sets',{}),cur=$('setSel').value;
+  $('setSel').innerHTML=SETS.map((s,k)=>`<option value="${k}">Đề ${k+1} (${s.length} câu)${o[k]?` ✓ ${o[k].best}đ`:''}</option>`).join('');
+  if(cur!=='')$('setSel').value=cur;else{const k=SETS.findIndex((_,k)=>!o[k]);$('setSel').value=k<0?0:k}
 }
 $('mSet').onclick=()=>{if(LS.get('ktc_exam',null)&&!confirm('Đang có bài thi dở dang. Bỏ bài đó và làm đề mới?'))return;exStart(false,30,+$('setSel').value)};
 $('mExam').onclick=()=>exNew(60);
